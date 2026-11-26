@@ -1,0 +1,9 @@
+Kaggle: Churn Prediction 26/27
+
+Churn data for audio streaming. Predict churn for users of a streaming service
+
+For each ID in the test set, you must predict a probability for the target variable
+
+Some details about the kaggle:
+- Users are considered churners if they visit the page “Cancellation Confirmation” df.query("page == 'Cancellation Confirmation'")
+- There is a cutoff date at 2018-11-20: your task is, for users in the test set, to predict if they will churn in the 10-days periods that follows the cutoff 
