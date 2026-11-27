@@ -73,7 +73,7 @@ def theory_features(S: pl.DataFrame, us: pl.DataFrame, f: pl.DataFrame, T: int) 
         d = out.join(ex, on="uid", how="left", maintain_order="left").with_columns(pl.col("N").fill_null(0), pl.col("E").fill_null(0.25))
         N, E = d["N"].to_numpy().astype(float), d["E"].to_numpy().astype(float)
         L0, ch = d["paid_now"].to_numpy().astype(int), d["chunk"].to_numpy().astype(int)
-        pri = {c: th.gamma_prior(N[ch == c], E[ch == c]) for c in range(4)}
+        pri = {c: th.gamma_prior(N[ch == c], E[ch == c]) for c in np.unique(ch)}
         pc, pa = th.predict_gamma(N, E, L0, ch, cp, pri, horizon=H, p_on=pon)
         cols = [pl.Series(f"th_p{tag}", pc), pl.Series(f"th_pa{tag}", pa), pl.Series(f"th_pcond{tag}", pc / np.clip(pa, 1e-9, None))]
         if tag == "":
