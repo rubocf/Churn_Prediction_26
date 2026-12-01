@@ -14,7 +14,12 @@ import polars as pl
 
 ROOT = Path(__file__).resolve().parents[1]
 DATA = ROOT / "data"
-WORK = ROOT / "work"
+# CHUNK_SOURCE=index (default, original behaviour) derives the simulation "chunk" from the leftover pandas index;
+# CHUNK_SOURCE=none never reads the index: every user gets chunk 0, so all per-chunk statistics are pooled.
+import os
+CHUNK_SOURCE = os.environ.get("CHUNK_SOURCE", "index")
+assert CHUNK_SOURCE in ("index", "none"), CHUNK_SOURCE
+WORK = ROOT / ("work" if CHUNK_SOURCE == "index" else f"work_{CHUNK_SOURCE}")
 ANON_USER = "1261737"
 
 # index boundaries of the 4 chunks (last index of chunks 0, 1, 2)
@@ -56,12 +61,14 @@ def build_tables(force: bool = False):
     if ev_path.exists() and us_path.exists() and not force:
         return pl.read_parquet(ev_path), pl.read_parquet(us_path)
 
-    assert detect_chunk_bounds() == CHUNK_BOUNDS, "chunk boundaries changed?"
+    if CHUNK_SOURCE == "index":
+        assert detect_chunk_bounds() == CHUNK_BOUNDS, "chunk boundaries changed?"
     frames = []
     for name, is_test in (("train.parquet", 0), ("test.parquet", 1)):
         df = pl.read_parquet(DATA / name).with_columns(pl.lit(is_test, dtype=pl.Int8).alias("is_test"))
         frames.append(df)
-    raw = pl.concat(frames).with_columns(chunk_expr().alias("chunk"))
+    raw = pl.concat(frames)
+    raw = raw.with_columns(chunk_expr().alias("chunk") if CHUNK_SOURCE == "index" else pl.lit(0, dtype=pl.Int8).alias("chunk"))
 
     anon = raw.filter(pl.col("userId") == ANON_USER)
     anon.select(["ts", "sessionId", "page", "auth", "level", "itemInSession", "chunk", "__index_level_0__"]).write_parquet(anon_path)
