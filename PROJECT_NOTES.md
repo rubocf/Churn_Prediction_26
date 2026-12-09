@@ -535,3 +535,20 @@ selecting `soft_theory_x0.95.csv` and `soft_theory_x1.05.csv`.
 `final/evalh.py`, `final/theory2.py` (theory variants), `final/submit.py`, experiments `final/exp_base.py`,
 `exp_gbm.py`, `exp_prior.py`, `exp_recal.py`; notebook `final_submissions.ipynb` (reproduces everything; `REBUILD`
 flag to rebuild the cache).
+
+## 18. Blends and stacking (Abdelilah, 2026-12-09)
+
+Fixed-share test-like balanced accuracy on the 20 validation cutoffs (same weighting as section 7).
+
+| File / model | Validation | Public | Notes |
+|---|---|---|---|
+| `submissions/multi_blend/blend_all.csv` | **0.6902** | **0.72565** | rank blend 2× index LGBM (exp14) + 0.5× index-free segment LGBM (exp08); team best |
+| `submissions/multi_blend/blend_noindex.csv` | 0.6783 | 0.72184 | index-free: segments + causal segments + a little GRU |
+| index LGBM alone / theory with chunk alone | 0.6896 / 0.6897 | 0.72252 | |
+| stacking meta-LGBM (members + chunk, level, recency, segment posteriors) | 0.6895 | not submitted | meta-model stops after 1 tree |
+| blend v2 (+ theory members, finer weights) | 0.6905 | not submitted | changes 4 test labels vs blend_all |
+
+Leaderboard share sweep on the segment model (30–58% flagged) peaks at the validated 43%. Ruben's soft_theory files
+differ from blend_all on ~65 test users. Code: `experiments/exp17_blend.py` … `exp20_stack.py`.
+Note: model outputs miss user 1261737 (the anonymous catch-all); fill it with 0 or Kaggle rejects the file (errors
+count against the quota).
