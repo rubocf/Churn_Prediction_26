@@ -6,24 +6,25 @@ it whenever something important changes (new scores, decisions, files).
 Contents: 1 Status · 2 Leaderboard log · 3 Task and data · 4 Discoveries · 5 The theory model · 6 Features and
 training setup · 7 Model results · 8 Calibration, selection and thresholds · 9 Submission files · 10 Code and how to
 re-run · 11 Reproducibility rules and bugs fixed · 12 Environment · 13 Decisions and user preferences · 14 Ideas for
-the clean model · 15 Open questions · 16 Partner's work · 17 Final index-free pipeline
+the clean model · 15 Open questions · 16 Partner's work · 17 Final index-free pipeline · 18 Blends and stacking ·
+19 Balanced-accuracy upgrade
 
 ---
 
 ## 1. Status
 
+- **Latest Kaggle public best: 0.72600**, reached by three index-free activity hybrids. The team is second on the
+  public leaderboard behind 0.72781. Ten new models and one threshold variant beat the previous index-free best
+  of 0.72374. Three beat the previous team best of 0.72565. Section 19 contains the submissions and validation details.
 - **Metric:** balanced accuracy on 0/1 labels (the same number as ROC-AUC computed on 0/1 labels). Kaggle **rejects
   probability files**; only 0/1 is accepted.
 - **FINAL MODEL (2026-12-09): `final/` + `final_submissions.ipynb` → `submissions/final/ens_theory_*`.** Index-free:
   the 4 simulator runs are recovered from the `sessionId` column (plus behaviour and pending sessions); the theory
   model is averaged over prior strength ×1/×2/×4 and soft/hard runs; test-sampling transform; threshold ×0.975 of the
   expected churner share. Validation BA rule 0.6895 (index theory model 0.6881). See section 17.
-- **Best index-free public score:** **0.72374** (`ens_theory_x1.00.csv`). Team's best public 0.72565 is the
-  partner's `blend_all.csv`, which uses the index (not selectable under the team's rule).
-- **Recommended final selection:** `ens_theory_x0.975.csv` + `ens_theory_x1.00.csv` (×0.975 + ×1.025 is
+- **Earlier public benchmarks:** 0.72374 (`ens_theory_x1.00.csv`, index-free) and 0.72565 (`blend_all.csv`, with index).
+- **Earlier final selection recommendation:** `ens_theory_x0.975.csv` + `ens_theory_x1.00.csv` (×0.975 + ×1.025 is
   equivalent). Selection is done by hand in the Kaggle UI; without it Kaggle may pick the index-based file.
-- **Rank (2026-12-09 evening):** 2nd on the public board (0.72565, partner's index blend); 1st is 0.72781. Index-free
-  0.72374 would be 5th. All within public-board noise (about ±0.02 for one file).
 - **Rules from the user (2026-12-09):** the row index must not be a model input; recovering the runs
   unsupervised (knowing there were 4 simulations) is fine; anything else goes. The index-derived chunk may be used to
   *evaluate* run recovery only.
@@ -569,3 +570,21 @@ Leaderboard share sweep on the segment model (30–58% flagged) peaks at the val
 differ from blend_all on ~65 test users. Code: `experiments/exp17_blend.py` … `exp20_stack.py`.
 Note: model outputs miss user 1261737 (the anonymous catch-all); fill it with 0 or Kaggle rejects the file (errors
 count against the quota).
+
+## 19. Balanced-accuracy upgrade (2026-12-09)
+
+The 55 new binary submissions all completed. Ten distinct index-free models exceeded 0.72374, the earlier
+index-free public score, and the 0.985 threshold variant of the first activity hybrid also exceeded it.
+`hybrid_balanced.csv`, `hybrid_proxy_consensus.csv` and `hybrid_interactions.csv` all scored **0.72600**.
+The earlier team best was 0.72565. [Kaggle scores and submission IDs](submissions/upgrade/kaggle_scores.csv).
+
+The activity model uses a soft training target combining observed cancellation with a risk proxy based on the number
+of sessions in each historical 10-day target window. Prediction uses pre-cutoff activity. The hybrid blends this
+LightGBM model with the generative forecasts. The public leaders scored 0.68860–0.68874 on the historical validation
+protocol, versus 0.68987 for the reproduced ensemble under the same benchmark. The public gain has yet to be verified
+on the private split. The first public results guided the hybrid follow-up.
+
+`balanced_accuracy_submissions.ipynb` runs `final/upgrade.py` and the sampling and boundary sensitivity comparisons.
+`submissions/upgrade/` holds the CSVs and per-batch validation reports. Each CSV has the example's 2,904 IDs in order
+and binary labels. All 55 prediction vectors are distinct. The upgraded ensemble reproduces all 2,904 baseline labels
+at the existing ×1.00 threshold when configured to use the original model.
