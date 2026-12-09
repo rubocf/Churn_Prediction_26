@@ -1,12 +1,12 @@
 # Churn Prediction 26/27: project notes
 
-Shared memory for this project (you + Claude). Last updated 2026-11-27. **Read this first when resuming**, and update
+Shared memory for this project (you + Claude). Last updated 2026-12-09. **Read this first when resuming**, and update
 it whenever something important changes (new scores, decisions, files).
 
 Contents: 1 Status · 2 Leaderboard log · 3 Task and data · 4 Discoveries · 5 The theory model · 6 Features and
 training setup · 7 Model results · 8 Calibration, selection and thresholds · 9 Submission files · 10 Code and how to
 re-run · 11 Reproducibility rules and bugs fixed · 12 Environment · 13 Decisions and user preferences · 14 Ideas for
-the clean model · 15 Open questions
+the clean model · 15 Open questions · 16 Partner's work · 17 Final index-free pipeline
 
 ---
 
@@ -14,7 +14,18 @@ the clean model · 15 Open questions
 
 - **Metric:** balanced accuracy on 0/1 labels (the same number as ROC-AUC computed on 0/1 labels). Kaggle **rejects
   probability files**; only 0/1 is accepted.
-- **Best public score:** 0.71836, original LightGBM, balanced-accuracy threshold.
+- **FINAL MODEL (2026-12-09): `final/` + `final_submissions.ipynb` → `submissions/final/`.** Index-free: the 4
+  simulator runs are recovered from the `sessionId` column (plus behaviour and pending sessions), then the soft theory
+  model and the test-sampling transform. Validation matches the index model (BA rule 0.6879 vs 0.6881). See section 17.
+- **Best public score:** **0.72328**, `submissions/final/soft_theory_v1_x1.00.csv` (index-free). v2 files (5 users
+  different): ×1.00 0.72104, ×1.05 0.72042, ×0.95 0.71941. All within public noise.
+- **Recommended final selection:** `soft_theory_x0.95.csv` + `soft_theory_x1.05.csv` (best expected best-of-two on
+  private, 0.6783 vs 0.6764 for one file; section 17). Selection is done by hand in the Kaggle UI.
+- **Rank (2026-12-09):** 5th on the public board (0.72328); top 4: 0.72781, 0.72433, 0.72406, 0.72399. The top five
+  are within 0.0045, well inside public-board noise (about ±0.02 for one file).
+- **Rules from the user (2026-12-09):** the row index must not be a model input; recovering the runs
+  unsupervised (knowing there were 4 simulations) is fine; anything else goes. The index-derived chunk may be used to
+  *evaluate* run recovery only.
 - **Clean LightGBM:** 0.69318. "Clean" means no original-index information and no inference from test-file
   membership.
 - **Cheating concern:** the user worried that the two grey-area tricks (sections 4.3, 4.6) may count as cheating, so
@@ -22,8 +33,14 @@ the clean model · 15 Open questions
 - **Clean theory-free LightGBM** (2026-11-27): `submissions/lgbm_nt/`, validation AUC 0.7531, balanced acc.
   0.692 (vs 0.7588 / 0.696 with theory features). **Public 0.69919**, best clean score so far (clean with theory:
   0.69318). The 0.006 gap is within public-board noise; validation still slightly favours the theory version.
-- **Not submitted yet:** the theory-model files, files 2–5 of the theory-free set, and any improved clean model.
-- **Git:** nothing committed (branch `first_try_ruben`). `work/` and `__pycache__/` are git-ignored.
+- **Partner's work (merged 2026-12-09):** index-free model with behavioural segments, a clean model, a deep-learning
+  comparison and `final_presentation.ipynb`. See section 16.
+- **Not submitted yet:** theory files 2–5, files 2–5 of the theory-free set, and any improved clean model.
+- **Git:** `first_try_ruben` = `main` + nothing new committed; `final/`, `final_submissions.ipynb`, `submissions/final/`
+  and this file's edits are uncommitted. `work/`, `work_*/` and `__pycache__/` are git-ignored.
+- **Kaggle CLI:** `python -m kaggle competitions submit -c churn-prediction-26-27 -f <file> -m "<msg>"`; token in
+  `~/.kaggle/access_token` (outside the repo; never commit it). `python -m kaggle competitions submissions -c
+  churn-prediction-26-27` lists scores. 90 submissions/day allowed; the partner also submits from this team.
 
 ## 2. Leaderboard log (public)
 
@@ -37,7 +54,17 @@ the clean model · 15 Open questions
 | 2026-11-26 | `submissions/lgbm_clean/lgbm_clean_1_balanced_accuracy_t0.040.csv` | 0.69318 |
 | 2026-11-26 | `submissions/lgbm_clean/lgbm_clean_5_accuracy_t0.530.csv` (predicts all 0) | 0.50000 |
 | 2026-11-27 | `submissions/lgbm_nt/lgbm_nt_1_balanced_accuracy_t0.040.csv` (clean, theory-free) | **0.69919** |
+| by 2026-12-09 | `submissions/theory_optimal/theory_1_balanced_accuracy_t0.230.csv` | 0.72106 |
+| by 2026-12-09 | `submissions/noindex/noindex_segments_balacc.csv` (partner, index-free segments) | **0.72156** |
+| by 2026-12-09 | `submissions/noindex/clean_generic_learned_page_risk.csv` (partner, clean) | 0.69437 |
 | 2026-11-26 | `submissions/lgbm/lgbm_probabilities.csv` | rejected (not 0/1) |
+| 2026-12-09 | partner `index_combo_balacc.csv` (uses the index) | 0.72252 |
+| 2026-12-09 | partner `noindex_causal_balacc.csv` / `blend_noindex_balacc.csv` | 0.71969 / 0.71969 |
+| 2026-12-09 | partner noindex model, top 30/35/40/47/52/58% flagged | 0.70449 / 0.71335 / 0.71819 / 0.71011 / 0.69923 / 0.68078 |
+| 2026-12-09 | `submissions/final/soft_theory_v1_x1.00.csv` (index-free v1, 1,213 flagged) | **0.72328** |
+| 2026-12-09 | `submissions/final/soft_theory_x1.00.csv` (v2, + pending sessions, 1,216) | 0.72104 |
+| 2026-12-09 | `submissions/final/soft_theory_x1.05.csv` (v2, 1,137) | 0.72042 |
+| 2026-12-09 | `submissions/final/soft_theory_x0.95.csv` (v2, 1,280) | 0.71941 |
 
 **How the metric was identified.** The five scores follow the *balanced accuracy* column of the LightGBM README:
 predicted 0.678 / 0.677 / 0.672 / 0.657 / 0.573, observed 0.718 / 0.718 / 0.714 / 0.682 / 0.573 (same order, and the
@@ -422,3 +449,89 @@ index.
   segmentation acceptable?
 - Which submissions to select for final evaluation (clean only, or original)?
 - Theory-model files haven't been submitted yet (expected to match or slightly beat LightGBM).
+
+## 16. Partner's work (commit b0fe9d7, merged 2026-12-09)
+
+- **Index-free model** (`noindex_solution.ipynb`, `experiments/`, `submissions/noindex/`, public 0.72156). A
+  mixture of 4 Markov chains over pages (`experiments/segments3.py`: transitions by free/paid level with START/END
+  states, plus session start hour), fitted by EM with no labels and no index. It recovers the 4 simulator runs for
+  ~96% of test users. The theory model is averaged over segments (Σₖ P(k | x) · P(churn | x, k)), then LightGBM is
+  boosted from it. The top 43% of test users are flagged. Validation (test-like) balanced accuracy 0.681, vs 0.691 for
+  the index-based theory model.
+- **`CHUNK_SOURCE=none`** (`src/prep.py`): pools everyone into chunk 0 and caches to `work_none/` instead of `work/`.
+- **Clean model** (`experiments/exp09_clean.py`): our clean setup with the `th_*` and chain features removed but the
+  cancel-hazard ("learned page risk") features kept; public 0.69437.
+- **Model comparison** (`experiments/exp10–12`): GRU on raw clicks, TabM, RealMLP, MLP and logistic regression are
+  all worse than LightGBM on the clean features; blends add < 0.001.
+- **Presentation:** `final_presentation.ipynb`.
+- **Review findings (2026-12-09):**
+  - Not strictly index-free: `prep.py` still sorts same-second events by `__index_level_0__` (fix: sort by
+    `uid, t, sess, item`), and the 43% share is chosen on validation sets weighted by `S0[true chunk]`.
+  - Small look-ahead: every cutoff's EM fit starts from a reference fit on all 50 days. The theory model's weekday
+    weights and in-progress-session probabilities are also fitted on all 50 days. Neither affects test predictions;
+    validation is slightly optimistic.
+  - "Index-free" is not "clean": it still trains on window-active users and tunes the flagged share to the test mix.
+
+## 17. Final index-free pipeline (2026-12-09)
+
+**Run recovery from session ids (`final/runs.py`).** Each simulator run had its own session counter, and a user's
+next session id is assigned when the current session ends. So (end of the user's previous session, session id) lies
+on one monotone curve per run, rising ~3,700 / 670 / 510 / 340 ids per day (figure in `final_submissions.ipynb`).
+~90% of points sit exactly on their curve (residual 0). Algorithm, events before the cutoff only: hierarchical
+k-means on each user's id growth rate → isotonic curve per group → reassign users by robust likelihood → repeat.
+Users with one session: initial-block likelihood (initial users got ids 1..B_k at the start; B ≈ 25k / 4.1–4.3k) ×
+the partner's Markov-chain mixture (refit at every cutoff, warm-started from the previous cutoff, matched to the id
+runs by Hungarian assignment) × pending-session evidence (a user with no later session leaves an unused id on their
+own run's curve; calibrated on alive users whose run is certain). User ids carry no run information (randomised);
+registration times do not match id allocation.
+- Accuracy vs the index chunk (evaluation only): real cutoff all users 0.991, ≥2 sessions 0.998, **test users
+  0.9962**; active training rows from 10-22: 0.989. The partner's Markov segments alone: ~0.94–0.96 on test users.
+
+**Build (`final/build.py`, ~3.5 min → `work_final/`).** Index-free event table (sorted by uid, t, session, item).
+At every pseudo-cutoff and the real cutoff: runs as above, original features with chunk := recovered run, theory
+model under each run (`pc_k`, `pa_k`) and averaged with the run probabilities (`ths_*`). `train.parquet` (all
+subscribed users × 34 cutoffs, 606k rows), `cut.parquet` (all 17,772 alive users at the real cutoff, `is_test`),
+`runs_by_cutoff.parquet`.
+
+**Evaluation (`final/evalh.py`).** Active rows at the 20 cutoffs from 10-22; churners weight 1, non-churners
+s0[recovered run]; s0 = MLE from test membership with soft runs, shrunk: [0.1754, 0.1448, 0.1642, 0.2095] (labels
+0,1,2,3 = index chunks 0,3,2,1; matches the index-based values). Metrics: wAUC, best BA per cutoff, and **BA at the
+rule** (flag q ≥ expected churner share, decided from the model's own q, as on the test).
+
+| Model | wAUC | BA best | BA rule |
+|---|---|---|---|
+| Soft theory, recovered runs (final) | 0.7540 | 0.6918 | 0.6879 |
+| Hard theory, recovered runs | 0.7539 | 0.6919 | 0.6884 |
+| Theory with index chunk (reference) | 0.7545 | 0.6921 | 0.6881 |
+
+**Things tried that did not help (validation):** LightGBM boosted from the soft theory (stops after 1–2 trees, ±0.0003);
+prior strength ×0.25/×0.5/×2, Poisson-noise factor, tempered likelihood (|ΔBA| ≤ 0.001, mixed signs); per-run or
+global Platt recalibration, cross-validated over cutoffs (−0.0006); threshold multipliers (×0.95 +0.0005 n.s., the
+rule is optimal); exact in-session modelling skipped (expected ≤ +0.0003). Oracle: perfect runs would add +0.0013 BA
+on validation before the pending-session step; afterwards soft vs index reference is −0.0001 ± 0.0005.
+
+**Calibration findings.** q is well calibrated overall (weighted Platt slope 1.03; expected churner share 0.245 vs
+0.242 observed) but slightly too flat (realized BA − model-expected BA = +0.005 ± 0.001 on validation; slopes 1.17 /
+1.25 in the two small high/low-churn runs). The selection model is calibrated by recency, sessions, level and run; no
+inactive users are in the test (rate 0); s1 = 1.15 (n.s., p ≈ 0.16).
+
+**Public-score puzzle.** Under the model, public scores of the BA files are 2.4σ (30% public) to 3.2σ (50%) above
+expectation, while the accuracy file (top 212) matches. Checked and ruled out: file order (random), events after the
+cutoff (none), inactive users in the test (none), recency/activity selection effects (none). Partner's share scan
+implies band churn rates within 1σ of the model. Conclusion: mostly luck plus the +0.005 under-dispersion; the private
+score is expected around 0.68 for every strong model.
+
+**More closed avenues (2026-12-09, later).** Weekday activity profiles are identical across runs (weekdays ~1.15,
+weekends ~0.63), so no per-run horizon. No holiday damping (Veterans Day is a normal Monday). Adversarial check: LightGBM
+on all 318 features started from the selection model's P(in test) finds nothing (5-fold log-loss 0.42853 → 0.42853,
+stops after 1–3 trees), so test membership carries no signal beyond the model. Conclusion: the model is at the
+information ceiling; the public gap to first place (0.0045 ≈ two public churners) is noise.
+
+**Final selection.** Kaggle uses the best of the selected submissions on private. Simulation under the model (labels
+~ q, 70% private): single best file 0.6764; pair ×0.95 + ×1.05 → 0.6783 (best); ×0.90 + ×1.05 0.6782. Recommend
+selecting `soft_theory_x0.95.csv` and `soft_theory_x1.05.csv`.
+
+**Files.** `final/data.py` (index-free tables, `true_chunk()` for evaluation only), `final/runs.py`, `final/build.py`,
+`final/evalh.py`, `final/theory2.py` (theory variants), `final/submit.py`, experiments `final/exp_base.py`,
+`exp_gbm.py`, `exp_prior.py`, `exp_recal.py`; notebook `final_submissions.ipynb` (reproduces everything; `REBUILD`
+flag to rebuild the cache).
