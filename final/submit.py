@@ -46,3 +46,21 @@ def agreement(sub, path):
     o = pl.read_csv(path)
     j = sub.join(o, on="id", suffix="_o")
     return float((j["target"] == j["target_o"]).mean())
+
+
+ENSEMBLE = [f"th_k{k}_{t}" for k in (1, 2, 4) for t in ("s", "h")]   # theory: prior strength x1/x2/x4, soft/hard runs
+
+
+def ensemble_test_q(names=ENSEMBLE, cut: pl.DataFrame = None, s0=None):
+    """Logit-average of the members' r = P(churn | x, active) for the test users, then q with the run-averaged s0.
+    Members' test predictions come from exp_theory_variants.py (sorted by uid)."""
+    from evalh import q_from_r
+    cut = cut if cut is not None else pl.read_parquet(WORK / "cut.parquet")
+    if s0 is None:
+        s0, _ = fit_s0(cut, verbose=False)
+    te = cut.filter(pl.col("is_test") == 1).sort("uid")
+    Z = np.stack([np.load(WORK / f"test_{n}.npy") for n in names], 1)
+    Z = np.log(np.clip(Z, 1e-6, 1 - 1e-6) / (1 - np.clip(Z, 1e-6, 1 - 1e-6)))
+    r = 1 / (1 + np.exp(-Z.mean(1)))
+    P = te.select([f"p_run{k}" for k in range(K)]).to_numpy()
+    return te["uid"].to_numpy(), q_from_r(r, P, s0), te
