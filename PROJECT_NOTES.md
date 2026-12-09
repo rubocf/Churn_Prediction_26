@@ -14,15 +14,16 @@ the clean model · 15 Open questions · 16 Partner's work · 17 Final index-free
 
 - **Metric:** balanced accuracy on 0/1 labels (the same number as ROC-AUC computed on 0/1 labels). Kaggle **rejects
   probability files**; only 0/1 is accepted.
-- **FINAL MODEL (2026-12-09): `final/` + `final_submissions.ipynb` → `submissions/final/`.** Index-free: the 4
-  simulator runs are recovered from the `sessionId` column (plus behaviour and pending sessions), then the soft theory
-  model and the test-sampling transform. Validation matches the index model (BA rule 0.6879 vs 0.6881). See section 17.
-- **Best public score:** **0.72328**, `submissions/final/soft_theory_v1_x1.00.csv` (index-free). v2 files (5 users
-  different): ×1.00 0.72104, ×1.05 0.72042, ×0.95 0.71941. All within public noise.
-- **Recommended final selection:** `soft_theory_x0.95.csv` + `soft_theory_x1.05.csv` (best expected best-of-two on
-  private, 0.6783 vs 0.6764 for one file; section 17). Selection is done by hand in the Kaggle UI.
-- **Rank (2026-12-09):** 5th on the public board (0.72328); top 4: 0.72781, 0.72433, 0.72406, 0.72399. The top five
-  are within 0.0045, well inside public-board noise (about ±0.02 for one file).
+- **FINAL MODEL (2026-12-09): `final/` + `final_submissions.ipynb` → `submissions/final/ens_theory_*`.** Index-free:
+  the 4 simulator runs are recovered from the `sessionId` column (plus behaviour and pending sessions); the theory
+  model is averaged over prior strength ×1/×2/×4 and soft/hard runs; test-sampling transform; threshold ×0.975 of the
+  expected churner share. Validation BA rule 0.6895 (index theory model 0.6881). See section 17.
+- **Best index-free public score:** **0.72374** (`ens_theory_x1.00.csv`). Team's best public 0.72565 is the
+  partner's `blend_all.csv`, which uses the index (not selectable under the team's rule).
+- **Recommended final selection:** `ens_theory_x0.975.csv` + `ens_theory_x1.00.csv` (×0.975 + ×1.025 is
+  equivalent). Selection is done by hand in the Kaggle UI; without it Kaggle may pick the index-based file.
+- **Rank (2026-12-09 evening):** 2nd on the public board (0.72565, partner's index blend); 1st is 0.72781. Index-free
+  0.72374 would be 5th. All within public-board noise (about ±0.02 for one file).
 - **Rules from the user (2026-12-09):** the row index must not be a model input; recovering the runs
   unsupervised (knowing there were 4 simulations) is fine; anything else goes. The index-derived chunk may be used to
   *evaluate* run recovery only.
@@ -65,6 +66,11 @@ the clean model · 15 Open questions · 16 Partner's work · 17 Final index-free
 | 2026-12-09 | `submissions/final/soft_theory_x1.00.csv` (v2, + pending sessions, 1,216) | 0.72104 |
 | 2026-12-09 | `submissions/final/soft_theory_x1.05.csv` (v2, 1,137) | 0.72042 |
 | 2026-12-09 | `submissions/final/soft_theory_x0.95.csv` (v2, 1,280) | 0.71941 |
+| 2026-12-09 | partner `blend_noindex.csv` (rank blend segments + causal + GRU) | 0.72184 |
+| 2026-12-09 | partner `blend_all.csv` (rank blend 2× index + 0.5× segments; USES THE INDEX) | **0.72565** |
+| 2026-12-09 | `submissions/final/ens_theory_x1.00.csv` (theory ensemble, 1,215) | **0.72374** |
+| 2026-12-09 | `submissions/final/ens_theory_x0.95.csv` / `x1.05` | 0.72076 / 0.72090 |
+| 2026-12-09 | `submissions/final/ens_theory_x0.975.csv` (1,263) / `x1.025` (1,153) | 0.72117 / 0.72227 |
 
 **How the metric was identified.** The five scores follow the *balanced accuracy* column of the LightGBM README:
 predicted 0.678 / 0.677 / 0.672 / 0.657 / 0.573, observed 0.718 / 0.718 / 0.714 / 0.682 / 0.573 (same order, and the
@@ -527,9 +533,20 @@ on all 318 features started from the selection model's P(in test) finds nothing 
 stops after 1–3 trees), so test membership carries no signal beyond the model. Conclusion: the model is at the
 information ceiling; the public gap to first place (0.0045 ≈ two public churners) is noise.
 
+**Model families and blends (2026-12-09, `final/exp_models.py`, `exp_blend.py`, `exp_ens.py`, `exp_ens2.py`).**
+Same user-grouped folds, OOF on the 489k active rows. Alone, vs soft theory (BA rule 0.6879): LightGBM all features
+−0.0037, LightGBM raw features −0.0039, LightGBM test-weighted −0.0018, XGBoost (GPU) −0.0036, MLP (GPU) −0.0064,
+LightGBM test-weighted boosted from the theory's q +0.0001 (stops after 1–21 trees). Blends with them: no gain;
+fitted stacking hurts (−0.0007 to −0.0013, it moves the threshold). Theory variants (`theory2.recompute`): prior ×2
++0.0009, ×4 hard +0.0013, tempered likelihood (sessions burstier than Poisson) d=1.5–2 +0.0003 to +0.0011, 28-day
+window +0.0008, 14-day window −0.0036. **Ensemble = logit average of prior ×1/×2/×4 × soft/hard runs: BA rule
++0.0015 ± 0.0004, BA best +0.0017 ± 0.0003, wAUC unchanged.** Adding tempered or window members: no further gain.
+Threshold sweep for the ensemble: ×0.95 0.6898, **×0.975 0.6907**, ×1.00 0.6894, ×1.025 0.6875, ×1.05 0.6860
+(q runs slightly high). Validation-centred pair simulation: ×0.975 + ×1.00 (or ×1.025) best.
+
 **Final selection.** Kaggle uses the best of the selected submissions on private. Simulation under the model (labels
-~ q, 70% private): single best file 0.6764; pair ×0.95 + ×1.05 → 0.6783 (best); ×0.90 + ×1.05 0.6782. Recommend
-selecting `soft_theory_x0.95.csv` and `soft_theory_x1.05.csv`.
+~ q, 70% private): single best file 0.6764; pair ×0.95 + ×1.05 → 0.6783 (best); ×0.90 + ×1.05 0.6782. (Superseded by the ensemble: select
+`ens_theory_x0.975.csv` + `ens_theory_x1.00.csv`.)
 
 **Files.** `final/data.py` (index-free tables, `true_chunk()` for evaluation only), `final/runs.py`, `final/build.py`,
 `final/evalh.py`, `final/theory2.py` (theory variants), `final/submit.py`, experiments `final/exp_base.py`,
