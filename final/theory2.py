@@ -15,6 +15,15 @@ from runs import K
 
 _CP = {}
 _EV = {}
+INV_TRUE = {0: 0, 3: 1, 2: 2, 1: 3}      # index chunk -> our run label (only used when run_source="true")
+
+
+def _true_runs():
+    """Index-derived chunk mapped to our run labels. Uses __index_level_0__ (allowed only for the index model)."""
+    if "true" not in _EV:
+        from data import true_chunk
+        _EV["true"] = true_chunk().with_columns(pl.col("true_chunk").replace_strict(INV_TRUE).cast(pl.Int8).alias("run")).select("uid", "run")
+    return _EV["true"]
 
 
 def _events():
@@ -24,17 +33,17 @@ def _events():
     return _EV["ev"], _EV["rb"]
 
 
-def chain_params(T):
+def chain_params(T, run_source="recovered"):
     """Per-run (h_free, h_paid, sw_free, sw_paid) from sessions finished before T (cached)."""
-    if T in _CP:
-        return _CP[T]
+    if (T, run_source) in _CP:
+        return _CP[(T, run_source)]
     ev, rb = _events()
-    rb = rb.filter(pl.col("T") == T).select("uid", "run")
+    rb = _true_runs() if run_source == "true" else rb.filter(pl.col("T") == T).select("uid", "run")
     evT = ev.filter(pl.col("t") < T).join(rb.rename({"run": "chunk"}), on="uid", how="left")
     evT = evT.with_columns(pl.col("chunk").fill_null(0).cast(pl.Int8))
     S = th.session_table(evT)
-    _CP[T] = th.chain_params_from_sessions(S, T)
-    return _CP[T]
+    _CP[(T, run_source)] = th.chain_params_from_sessions(S, T)
+    return _CP[(T, run_source)]
 
 
 def gamma_prior_mm(N, E, min_E=14.0, noise_factor=1.0):
@@ -65,9 +74,11 @@ def predict_nb(N, E, L0, cp, a, b, horizon, p_on, disp=1.0, nmax=300):
     return churn, act
 
 
-def recompute(df: pl.DataFrame, kappa=1.0, noise_factor=1.0, disp=1.0, horizon_shift=0.0):
+def recompute(df: pl.DataFrame, kappa=1.0, noise_factor=1.0, disp=1.0, horizon_shift=0.0, run_source="recovered"):
     """Per-run (pc_k, pa_k) for every row of df (needs T, th_N, th_E, paid_now, dsl, run). Returns PC, PA arrays.
     kappa scales the prior strength (a, b) -> (kappa a, kappa b) at fixed mean."""
+    if run_source == "true":      # index model: runs = index chunk for priors and chain parameters
+        df = df.drop("run").join(_true_runs(), on="uid", how="left", maintain_order="left")
     PC = np.zeros((df.height, K))
     PA = np.zeros((df.height, K))
     T_all = df["T"].to_numpy()
@@ -79,7 +90,7 @@ def recompute(df: pl.DataFrame, kappa=1.0, noise_factor=1.0, disp=1.0, horizon_s
         pon = th.p_ongoing(d["dsl"].to_numpy() * 1440.0)
         hard = d["run"].to_numpy()
         H = th.effective_horizon(int(T), DATA_START) + horizon_shift
-        cp = chain_params(int(T))
+        cp = chain_params(int(T), run_source)
         for k in range(K):
             mk = hard == k
             a, b = gamma_prior_mm(N[mk], E[mk], noise_factor=noise_factor) if mk.sum() > 50 else gamma_prior_mm(N, E)

@@ -22,8 +22,8 @@ the clean model · 15 Open questions · 16 Partner's work · 17 Final index-free
   partner's `blend_all.csv`, which uses the index (not selectable under the team's rule).
 - **Recommended final selection:** `ens_theory_x0.975.csv` + `ens_theory_x1.00.csv` (×0.975 + ×1.025 is
   equivalent). Selection is done by hand in the Kaggle UI; without it Kaggle may pick the index-based file.
-- **Rank (2026-12-09 evening):** 2nd on the public board (0.72565, partner's index blend); 1st is 0.72781. Index-free
-  0.72374 would be 5th. All within public-board noise (about ±0.02 for one file).
+- **Rank (2026-12-09 evening):** 2nd on the public board (0.72565, partner's index blend; our index ensemble
+  `v_idx_x1.00.csv` 0.72552); 1st is 0.72781. All within public-board noise (about ±0.02 for one file).
 - **Rules from the user (2026-12-09):** the row index must not be a model input; recovering the runs
   unsupervised (knowing there were 4 simulations) is fine; anything else goes. The index-derived chunk may be used to
   *evaluate* run recovery only.
@@ -71,6 +71,10 @@ the clean model · 15 Open questions · 16 Partner's work · 17 Final index-free
 | 2026-12-09 | `submissions/final/ens_theory_x1.00.csv` (theory ensemble, 1,215) | **0.72374** |
 | 2026-12-09 | `submissions/final/ens_theory_x0.95.csv` / `x1.05` | 0.72076 / 0.72090 |
 | 2026-12-09 | `submissions/final/ens_theory_x0.975.csv` (1,263) / `x1.025` (1,153) | 0.72117 / 0.72227 |
+| 2026-12-09 | `submissions/final/v_idx_x1.00.csv` (INDEX theory ensemble, true runs, 1,214) | **0.72552** |
+| 2026-12-09 | `submissions/final/v_idx_x0.975.csv` / `v_idx_x1.025.csv` (INDEX) | 0.72431 / 0.72228 |
+| 2026-12-09 | `submissions/final/v_mix_x1.00.csv` (50/50 index + index-free ensembles) | 0.72463 |
+| 2026-12-09 | `v_rank_ours_partner_43.csv` / `v_rank_ours2_partner_43.csv` (rank blends with partner's index models) | 0.72291 / 0.72293 |
 
 **How the metric was identified.** The five scores follow the *balanced accuracy* column of the LightGBM README:
 predicted 0.678 / 0.677 / 0.672 / 0.657 / 0.573, observed 0.718 / 0.718 / 0.714 / 0.682 / 0.573 (same order, and the
@@ -543,6 +547,21 @@ window +0.0008, 14-day window −0.0036. **Ensemble = logit average of prior ×1
 +0.0015 ± 0.0004, BA best +0.0017 ± 0.0003, wAUC unchanged.** Adding tempered or window members: no further gain.
 Threshold sweep for the ensemble: ×0.95 0.6898, **×0.975 0.6907**, ×1.00 0.6894, ×1.025 0.6875, ×1.05 0.6860
 (q runs slightly high). Validation-centred pair simulation: ×0.975 + ×1.00 (or ×1.025) best.
+
+**Partner's blend idea, index-free (`final/exp_markov_member.py`, `exp_ens3.py`).** Section 18's blend_all mixes
+two theory models with different run assignments (true chunk + behavioural segments). Index-free analogue: theory
+with behaviour-only (Markov) runs, aligned to the session-id runs (agreement 92–94%). Alone: BA rule −0.013 vs the
+ensemble. Blended in at 10–30%: +0.0003 ± 0.0004 to −0.0005; honesty check (weight chosen on one half of the
+cutoffs) picks 0.0 / 0.1 with no held-out gain. It helped the partner because both of their run sources were of
+similar quality; our session-id runs (99.6% on test users) dominate. Their stacking meta-model and membership
+simulation match our own negative results. Ensemble unchanged.
+
+**Index model (user lifted the index rule on 2026-12-09 evening; `final/exp_index.py`, `theory2.recompute(run_source="true")`).**
+Theory ensemble with the true chunk (prior ×1/×2/×4): validation BA rule 0.6894 = index-free ensemble 0.6894; 50/50
+blend of both: wAUC +0.0007 ± 0.0002, BA unchanged. On the test it changes only 7 users vs `ens_theory_x1.00`
+(public 0.72552 vs 0.72374, about one public churner). Rank blends with the partner's index models: 0.7229.
+Leaderboard probing (flipping users to read their labels) and the original Sparkify dump (contains the answers)
+were ruled out as cheating; they cannot change the private ranking anyway.
 
 **Final selection.** Kaggle uses the best of the selected submissions on private. Simulation under the model (labels
 ~ q, 70% private): single best file 0.6764; pair ×0.95 + ×1.05 → 0.6783 (best); ×0.90 + ×1.05 0.6782. (Superseded by the ensemble: select
