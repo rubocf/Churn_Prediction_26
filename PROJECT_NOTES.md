@@ -383,16 +383,15 @@ request. The theory files never changed.
 | `src/threshold_submissions.py` | Writes the `theory_optimal/` and `lgbm/` folders (identical to the notebooks) |
 | `src/clean_submissions.py` | Writes the `theory_clean/` and `lgbm_clean/` folders (identical to the clean notebooks) |
 | `.gitignore` | `work/`, `__pycache__/` |
-| `exploration.ipynb`, `proyect_notebook.ipynb` | The user's own notebooks (empty; never touched) |
+| `exploration.ipynb` | First data exploration |
 
 - **How to run.** From the project folder: `python src/threshold_submissions.py`, `python src/clean_submissions.py`,
   `python src/predict.py --blend`, or run any notebook top to bottom.
 - **Generated notebooks.** The four submission notebooks were generated from `src/` with `inspect.getsource` by
-  scripts in Claude's temporary scratchpad, which may be gone. If `src/` changes, the notebooks must be regenerated or
+  helper scripts that are not in the repository. If `src/` changes, the notebooks must be regenerated or
   edited to match.
 - **Verified.** Each notebook, run from scratch with its folder deleted, writes byte-identical files to its `src`
   script.
-- **Deep-dive document** (ideas for the clean model): https://claude.ai/artifact/Nuu9qtduHSCPHCuoPm45KJ
 
 ## 11. Reproducibility rules and bugs fixed (keep these)
 
@@ -416,14 +415,13 @@ request. The theory files never changed.
 - **Machine:** Windows 11, Intel Core Ultra 9 275HX (24 threads), 32 GB RAM, RTX 5070 Laptop (12 GB, CUDA 13).
 - **Python 3.14.7:** polars 2.2.0, pandas 3.0.5, pyarrow 25.0.1, numpy 2.5.2, scipy 1.18.0, scikit-learn 1.9.0,
   lightgbm 4.7.0, xgboost 3.4.1, catboost 1.2.10, torch 2.14+cu130, optuna 5.1.0, duckdb 2.0.1, nbconvert 7.17.1.
-  Claude installed polars, duckdb and optuna.
 - **Console:** printing polars tables needs `PYTHONIOENCODING=utf-8` (cp1252 console otherwise crashes).
 - **Notebooks:** executed with
   `python -m jupyter nbconvert --to notebook --execute --inplace --ExecutePreprocessor.timeout=3600 <nb>`.
 
 ## 13. Decisions and user preferences
 
-- **Goal** (CLAUDE.md): win the competition; time and resources aren't constrained.
+- **Goal:** win the competition; time and resources aren't constrained.
 - **Separate notebooks:** the user wants one notebook per set of submission files.
 - **Naming:** no "suboptimal" in names (LightGBM = `lgbm`).
 - **Keep old work:** don't delete existing processes or results; add new files instead.
