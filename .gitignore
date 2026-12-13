@@ -4,3 +4,11 @@ data/test.parquet
 data/train.parquet
 
 work_*/
+
+# LaTeX build files
+paper/latex/*.aux
+paper/latex/*.log
+paper/latex/*.bbl
+paper/latex/*.blg
+paper/latex/*.out
+paper/latex/main.pdf

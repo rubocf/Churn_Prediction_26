@@ -1,4 +1,4 @@
-"""Figures for v7 of the report: larger fonts, run numbers matching Table 1 (index numbering) everywhere.
+"""Figures for the final report: larger fonts, run numbers matching Table 1 (index numbering) everywhere.
 
 Recovered runs are mapped to Table 1's numbering (recovered label -> run: 0->0, 1->3, 2->2, 3->1); the mapping is
 the label match established when checking run recovery, so the figures stay index-free in content.
@@ -16,7 +16,7 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 sys.path[:0] = [str(ROOT / "final"), str(ROOT / "src")]
 WORK = ROOT / "work_final"
-SCR = Path(r"C:/Users/ruboc/AppData/Local/Temp/claude/7baf0d9db3f430ca/ca57a8c1-7e28-423a-88df-dba6445eab7f/scratchpad")
+DATA = HERE / "fig_data"   # Kaggle scores of all submissions and the label-noise simulation
 OUT = HERE / "figs"
 TO_TABLE1 = {0: 0, 1: 3, 2: 2, 3: 1}
 COL = {0: "#4C78A8", 1: "#E45756", 2: "#54A24B", 3: "#F58518"}       # colour per Table-1 run
@@ -113,7 +113,7 @@ def fig4a():
 
 
 def fig4b():
-    d = pl.read_parquet(SCR / "all_scores.parquet").filter(pl.col("publicScore") > 0.70)
+    d = pl.read_parquet(DATA / "kaggle_scores.parquet").filter(pl.col("publicScore") > 0.70)
     fig, ax = plt.subplots(figsize=(W * 1.05, 2.05))
     ax.scatter(d["publicScore"], d["privateScore"], s=10, color="#9DB4D3")
     sel = {"vote3_idx.csv": ("final vote", "#E45756"),
@@ -129,8 +129,8 @@ def fig4b():
 
 
 def fig5():
-    priv = np.load(SCR / "paper" / "sim_priv.npy")
-    d = pl.read_parquet(SCR / "all_scores.parquet").filter(pl.col("publicScore") > 0.70)
+    priv = np.load(DATA / "noise_simulation.npy")
+    d = pl.read_parquet(DATA / "kaggle_scores.parquet").filter(pl.col("publicScore") > 0.70)
     lo, hi = d["privateScore"].min(), d["privateScore"].max()
     fig, ax = plt.subplots(figsize=(W, 1.75))
     ax.hist(priv, bins=40, color="#4C78A8", alpha=0.85, label=f"one file (s.d. {priv.std():.3f})")
