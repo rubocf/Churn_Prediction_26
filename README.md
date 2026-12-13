@@ -1,10 +1,10 @@
-# Churn Prediction 26/27: Rubén & Abdelilah
+# Churn Prediction 26/27
 
 Kaggle in-class competition `churn-prediction-26-27`. For each test user of a simulated music-streaming service
 (Eventsim), predict whether they reach *Cancellation Confirmation* in the 10 days after the cutoff 2018-11-20. Scored by
 balanced accuracy on 0/1 labels. The task statement is in [description.txt](description.txt).
 
-**Result: 4th of 117 teams (private 0.66993).**
+**Result: 4th of 48 teams (private 0.66993).**
 
 **Report:** [paper/Final_Report_Ruben_Abdelilah.pdf](paper/Final_Report_Ruben_Abdelilah.pdf) (4 pages). It covers
 the approach, its justification and the results.
@@ -28,10 +28,10 @@ model, alone or in blends.
 
 | File | Public | Private | What it is |
 |---|---|---|---|
-| `submissions/final/vote3_idx.csv` | 0.72780 | **0.66993** | Majority vote of 3 families (our theory ensemble + 2 partner models); uses the index. **Ranked submission.** |
+| `submissions/final/vote3_idx.csv` | 0.72780 | **0.66993** | Majority vote of 3 families (theory ensemble + activity hybrid + index blend); uses the index. **Ranked submission.** |
 | `submissions/final/ens_theory_x1.00.csv` | 0.72374 | 0.66295 | Final index-free theory ensemble (the model in the report) |
 | `submissions/final/ens_theory_x0.975.csv` | 0.72117 | 0.66566 | Same, validation-optimal threshold |
-| `submissions/noindex/` (`noindex_segments_balacc.csv`) | 0.72156 | 0.67033 | Partner's index-free model (behavioural segments + LightGBM) |
+| `submissions/noindex/` (`noindex_segments_balacc.csv`) | 0.72156 | 0.67033 | Index-free model from behavioural segments + LightGBM |
 | `submissions/theory_optimal/` | 0.72106 | 0.66760 | First theory model (index-based runs) |
 | `submissions/lgbm/` | 0.71836 | 0.66803 | LightGBM on engineered features |
 
@@ -68,14 +68,14 @@ between our good submissions, so the private ranking among them is mostly luck (
 ├── lgbm_nt_submissions.ipynb          → submissions/lgbm_nt/        (clean, no theory-model features)
 ├── src/                         code for the notebooks above (features, CV, theory model, sampling, thresholds)
 │
-├── noindex_solution.ipynb       partner's index-free solution → submissions/noindex/
-├── final_presentation.ipynb     partner's presentation notebook
-├── experiments/                 partner's experiments exp01–exp20 (segments, GRU, TabM, blends, stacking)
+├── noindex_solution.ipynb       index-free behavioural-segment model → submissions/noindex/
+├── final_presentation.ipynb     presentation notebook
+├── experiments/                 experiments exp01–exp20 (segments, GRU, TabM, blends, stacking)
 │                                → submissions/blend, multi_blend, index_combo, noindex_causal
 │
 ├── exploration.ipynb            first data exploration
 └── submissions/                 every CSV we submitted, one folder per model family (most have a README)
-    └── lb_share/                partner's share scan: index-free model with the top 30–58% flagged
+    └── lb_share/                share scan: index-free model with the top 30–58% flagged
 ```
 
 `work/` and `work_final/` are caches that the pipelines rebuild. They are not in git.
@@ -90,7 +90,7 @@ between our good submissions, so the private ranking among them is mostly luck (
 
 ```bash
 pip install polars pandas numpy scipy scikit-learn lightgbm matplotlib
-# partner's experiments/ also need: xgboost torch pytabkit
+# experiments/ also need: xgboost torch pytabkit
 # put train.parquet and test.parquet in data/
 jupyter nbconvert --execute final_submissions.ipynb   # → submissions/final/
 python paper/latex/make_figs.py                       # → paper/latex/figs/

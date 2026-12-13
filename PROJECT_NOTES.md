@@ -1,12 +1,12 @@
 # Churn Prediction 26/27: project notes
 
-Shared memory for this project (you + Claude). Last updated 2026-12-09. **Read this first when resuming**, and update
+Memory for this project. Last updated 2026-12-09. **Read this first when resuming**, and update
 it whenever something important changes (new scores, decisions, files).
 
 Contents: 1 Status · 2 Leaderboard log · 3 Task and data · 4 Discoveries · 5 The theory model · 6 Features and
 training setup · 7 Model results · 8 Calibration, selection and thresholds · 9 Submission files · 10 Code and how to
 re-run · 11 Reproducibility rules and bugs fixed · 12 Environment · 13 Decisions and user preferences · 14 Ideas for
-the clean model · 15 Open questions · 16 Partner's work · 17 Final index-free pipeline
+the clean model · 15 Open questions · 16 Behavioural-segment model · 17 Final index-free pipeline · 18 Blends and stacking
 
 ---
 
@@ -18,8 +18,8 @@ the clean model · 15 Open questions · 16 Partner's work · 17 Final index-free
   the 4 simulator runs are recovered from the `sessionId` column (plus behaviour and pending sessions); the theory
   model is averaged over prior strength ×1/×2/×4 and soft/hard runs; test-sampling transform; threshold ×0.975 of the
   expected churner share. Validation BA rule 0.6895 (index theory model 0.6881). See section 17.
-- **Best index-free public score:** **0.72374** (`ens_theory_x1.00.csv`). Team's best public 0.72565 is the
-  partner's `blend_all.csv`, which uses the index (not selectable under the team's rule).
+- **Best index-free public score:** **0.72374** (`ens_theory_x1.00.csv`). Team's best public 0.72565 is
+  `blend_all.csv`, which uses the index (not selectable under the team's rule).
 - **Recommended final selection:** `ens_theory_x0.975.csv` + `ens_theory_x1.00.csv` (×0.975 + ×1.025 is
   equivalent). Selection is done by hand in the Kaggle UI; without it Kaggle may pick the index-based file.
 - **Rank (2026-12-09 night):** 2nd on the public board with `vote3_idx.csv` **0.72780**, 0.00001 behind first
@@ -34,14 +34,14 @@ the clean model · 15 Open questions · 16 Partner's work · 17 Final index-free
 - **Clean theory-free LightGBM** (2026-11-27): `submissions/lgbm_nt/`, validation AUC 0.7531, balanced acc.
   0.692 (vs 0.7588 / 0.696 with theory features). **Public 0.69919**, best clean score so far (clean with theory:
   0.69318). The 0.006 gap is within public-board noise; validation still slightly favours the theory version.
-- **Partner's work (merged 2026-12-09):** index-free model with behavioural segments, a clean model, a deep-learning
-  comparison and `final_presentation.ipynb`. See section 16.
+- **Behavioural-segment work (merged 2026-12-09):** index-free model with behavioural segments, a clean model, a
+  deep-learning comparison and `final_presentation.ipynb`. See section 16.
 - **Not submitted yet:** theory files 2–5, files 2–5 of the theory-free set, and any improved clean model.
-- **Git:** `first_try_ruben` = `main` + nothing new committed; `final/`, `final_submissions.ipynb`, `submissions/final/`
-  and this file's edits are uncommitted. `work/`, `work_*/` and `__pycache__/` are git-ignored.
+- **Git:** everything is committed on `first_try_ruben` (repository map in `README.md`; old paper drafts in commit
+  `b3fa565`). `work/`, `work_*/` and `__pycache__/` are git-ignored.
 - **Kaggle CLI:** `python -m kaggle competitions submit -c churn-prediction-26-27 -f <file> -m "<msg>"`; token in
   `~/.kaggle/access_token` (outside the repo; never commit it). `python -m kaggle competitions submissions -c
-  churn-prediction-26-27` lists scores. 90 submissions/day allowed; the partner also submits from this team.
+  churn-prediction-26-27` lists scores. 90 submissions/day allowed for the team.
 
 ## 2. Leaderboard log (public)
 
@@ -56,26 +56,26 @@ the clean model · 15 Open questions · 16 Partner's work · 17 Final index-free
 | 2026-11-26 | `submissions/lgbm_clean/lgbm_clean_5_accuracy_t0.530.csv` (predicts all 0) | 0.50000 |
 | 2026-11-27 | `submissions/lgbm_nt/lgbm_nt_1_balanced_accuracy_t0.040.csv` (clean, theory-free) | **0.69919** |
 | by 2026-12-09 | `submissions/theory_optimal/theory_1_balanced_accuracy_t0.230.csv` | 0.72106 |
-| by 2026-12-09 | `submissions/noindex/noindex_segments_balacc.csv` (partner, index-free segments) | **0.72156** |
-| by 2026-12-09 | `submissions/noindex/clean_generic_learned_page_risk.csv` (partner, clean) | 0.69437 |
+| by 2026-12-09 | `submissions/noindex/noindex_segments_balacc.csv` (index-free segments) | **0.72156** |
+| by 2026-12-09 | `submissions/noindex/clean_generic_learned_page_risk.csv` (clean) | 0.69437 |
 | 2026-11-26 | `submissions/lgbm/lgbm_probabilities.csv` | rejected (not 0/1) |
-| 2026-12-09 | partner `index_combo_balacc.csv` (uses the index) | 0.72252 |
-| 2026-12-09 | partner `noindex_causal_balacc.csv` / `blend_noindex_balacc.csv` | 0.71969 / 0.71969 |
-| 2026-12-09 | partner noindex model, top 30/35/40/47/52/58% flagged | 0.70449 / 0.71335 / 0.71819 / 0.71011 / 0.69923 / 0.68078 |
+| 2026-12-09 | `index_combo_balacc.csv` (uses the index) | 0.72252 |
+| 2026-12-09 | `noindex_causal_balacc.csv` / `blend_noindex_balacc.csv` | 0.71969 / 0.71969 |
+| 2026-12-09 | noindex model, top 30/35/40/47/52/58% flagged | 0.70449 / 0.71335 / 0.71819 / 0.71011 / 0.69923 / 0.68078 |
 | 2026-12-09 | `submissions/final/soft_theory_v1_x1.00.csv` (index-free v1, 1,213 flagged) | **0.72328** |
 | 2026-12-09 | `submissions/final/soft_theory_x1.00.csv` (v2, + pending sessions, 1,216) | 0.72104 |
 | 2026-12-09 | `submissions/final/soft_theory_x1.05.csv` (v2, 1,137) | 0.72042 |
 | 2026-12-09 | `submissions/final/soft_theory_x0.95.csv` (v2, 1,280) | 0.71941 |
-| 2026-12-09 | partner `blend_noindex.csv` (rank blend segments + causal + GRU) | 0.72184 |
-| 2026-12-09 | partner `blend_all.csv` (rank blend 2× index + 0.5× segments; USES THE INDEX) | **0.72565** |
+| 2026-12-09 | `blend_noindex.csv` (rank blend segments + causal + GRU) | 0.72184 |
+| 2026-12-09 | `blend_all.csv` (rank blend 2× index + 0.5× segments; USES THE INDEX) | **0.72565** |
 | 2026-12-09 | `submissions/final/ens_theory_x1.00.csv` (theory ensemble, 1,215) | **0.72374** |
 | 2026-12-09 | `submissions/final/ens_theory_x0.95.csv` / `x1.05` | 0.72076 / 0.72090 |
 | 2026-12-09 | `submissions/final/ens_theory_x0.975.csv` (1,263) / `x1.025` (1,153) | 0.72117 / 0.72227 |
 | 2026-12-09 | `submissions/final/v_idx_x1.00.csv` (INDEX theory ensemble, true runs, 1,214) | **0.72552** |
 | 2026-12-09 | `submissions/final/v_idx_x0.975.csv` / `v_idx_x1.025.csv` (INDEX) | 0.72431 / 0.72228 |
 | 2026-12-09 | `submissions/final/v_mix_x1.00.csv` (50/50 index + index-free ensembles) | 0.72463 |
-| 2026-12-09 | `v_rank_ours_partner_43.csv` / `v_rank_ours2_partner_43.csv` (rank blends with partner's index models) | 0.72291 / 0.72293 |
-| 2026-12-09 | partner branch `abdel/ba-upgrade`: `hybrid_balanced/proxy_consensus/interactions.csv` (activity hybrids) | 0.72600 |
+| 2026-12-09 | `v_rank_ours_partner_43.csv` / `v_rank_ours2_partner_43.csv` (rank blends with the index LightGBM models) | 0.72291 / 0.72293 |
+| 2026-12-09 | activity-hybrid branch: `hybrid_balanced/proxy_consensus/interactions.csv` (activity hybrids) | 0.72600 |
 | 2026-12-09 | `submissions/final/vote3_idx.csv` = majority of v_idx_x1.00 + hybrid_balanced + blend_all | **0.72780** |
 | 2026-12-09 | `vote3_mix.csv` / `vote3_free.csv` / `vote3_idx_combo.csv` (other family representatives) | 0.72735 / 0.72691 / 0.72602 |
 
@@ -463,7 +463,7 @@ index.
 - Which submissions to select for final evaluation (clean only, or original)?
 - Theory-model files haven't been submitted yet (expected to match or slightly beat LightGBM).
 
-## 16. Partner's work (commit b0fe9d7, merged 2026-12-09)
+## 16. Behavioural-segment model (commit b0fe9d7, merged 2026-12-09)
 
 - **Index-free model** (`noindex_solution.ipynb`, `experiments/`, `submissions/noindex/`, public 0.72156). A
   mixture of 4 Markov chains over pages (`experiments/segments3.py`: transitions by free/paid level with START/END
@@ -493,12 +493,12 @@ on one monotone curve per run, rising ~3,700 / 670 / 510 / 340 ids per day (figu
 ~90% of points sit exactly on their curve (residual 0). Algorithm, events before the cutoff only: hierarchical
 k-means on each user's id growth rate → isotonic curve per group → reassign users by robust likelihood → repeat.
 Users with one session: initial-block likelihood (initial users got ids 1..B_k at the start; B ≈ 25k / 4.1–4.3k) ×
-the partner's Markov-chain mixture (refit at every cutoff, warm-started from the previous cutoff, matched to the id
+the Markov-chain mixture of section 16 (refit at every cutoff, warm-started from the previous cutoff, matched to the id
 runs by Hungarian assignment) × pending-session evidence (a user with no later session leaves an unused id on their
 own run's curve; calibrated on alive users whose run is certain). User ids carry no run information (randomised);
 registration times do not match id allocation.
 - Accuracy vs the index chunk (evaluation only): real cutoff all users 0.991, ≥2 sessions 0.998, **test users
-  0.9962**; active training rows from 10-22: 0.989. The partner's Markov segments alone: ~0.94–0.96 on test users.
+  0.9962**; active training rows from 10-22: 0.989. The Markov segments alone: ~0.94–0.96 on test users.
 
 **Build (`final/build.py`, ~3.5 min → `work_final/`).** Index-free event table (sorted by uid, t, session, item).
 At every pseudo-cutoff and the real cutoff: runs as above, original features with chunk := recovered run, theory
@@ -530,7 +530,7 @@ inactive users are in the test (rate 0); s1 = 1.15 (n.s., p ≈ 0.16).
 
 **Public-score puzzle.** Under the model, public scores of the BA files are 2.4σ (30% public) to 3.2σ (50%) above
 expectation, while the accuracy file (top 212) matches. Checked and ruled out: file order (random), events after the
-cutoff (none), inactive users in the test (none), recency/activity selection effects (none). Partner's share scan
+cutoff (none), inactive users in the test (none), recency/activity selection effects (none). The share scan
 implies band churn rates within 1σ of the model. Conclusion: mostly luck plus the +0.005 under-dispersion; the private
 score is expected around 0.68 for every strong model.
 
@@ -551,39 +551,39 @@ window +0.0008, 14-day window −0.0036. **Ensemble = logit average of prior ×1
 Threshold sweep for the ensemble: ×0.95 0.6898, **×0.975 0.6907**, ×1.00 0.6894, ×1.025 0.6875, ×1.05 0.6860
 (q runs slightly high). Validation-centred pair simulation: ×0.975 + ×1.00 (or ×1.025) best.
 
-**Partner's blend idea, index-free (`final/exp_markov_member.py`, `exp_ens3.py`).** Section 18's blend_all mixes
+**Blend idea of section 18, index-free (`final/exp_markov_member.py`, `exp_ens3.py`).** Section 18's blend_all mixes
 two theory models with different run assignments (true chunk + behavioural segments). Index-free analogue: theory
 with behaviour-only (Markov) runs, aligned to the session-id runs (agreement 92–94%). Alone: BA rule −0.013 vs the
 ensemble. Blended in at 10–30%: +0.0003 ± 0.0004 to −0.0005; honesty check (weight chosen on one half of the
-cutoffs) picks 0.0 / 0.1 with no held-out gain. It helped the partner because both of their run sources were of
-similar quality; our session-id runs (99.6% on test users) dominate. Their stacking meta-model and membership
-simulation match our own negative results. Ensemble unchanged.
+cutoffs) picks 0.0 / 0.1 with no held-out gain. It helped in section 18 because both run sources there were of
+similar quality; the session-id runs (99.6% on test users) dominate. The stacking meta-model and membership
+simulation of section 18 match these negative results. Ensemble unchanged.
 
 **Index model (user lifted the index rule on 2026-12-09 evening; `final/exp_index.py`, `theory2.recompute(run_source="true")`).**
 Theory ensemble with the true chunk (prior ×1/×2/×4): validation BA rule 0.6894 = index-free ensemble 0.6894; 50/50
 blend of both: wAUC +0.0007 ± 0.0002, BA unchanged. On the test it changes only 7 users vs `ens_theory_x1.00`
-(public 0.72552 vs 0.72374, about one public churner). Rank blends with the partner's index models: 0.7229.
+(public 0.72552 vs 0.72374, about one public churner). Rank blends with the index LightGBM models: 0.7229.
 Leaderboard probing (flipping users to read their labels) and the original Sparkify dump (contains the answers)
 were ruled out as cheating; they cannot change the private ranking anyway.
 
-**Family majority vote (2026-12-09, late).** Three model families: our theory ensemble, the partner's activity
-hybrid (`origin/abdel/ba-upgrade`, LightGBM from the theory model trained on a lower-variance target that mixes the
-churn risk implied by the realised number of window sessions with the outcome; partner's validation 0.6886–0.6887 vs
-0.6899 for our ensemble under their protocol; their 7 hybrid files differ by 1–6 users), and the partner's index blend.
+**Family majority vote (2026-12-09, late).** Three model families: the theory ensemble, the activity
+hybrid (separate branch, LightGBM from the theory model trained on a lower-variance target that mixes the
+churn risk implied by the realised number of window sessions with the outcome; validation 0.6886–0.6887 vs
+0.6899 for the theory ensemble under the same protocol; the 7 hybrid files differ by 1–6 users), and the index blend.
 Majority of one file per family: `vote3_idx.csv` public **0.72780**, 0.00001 behind first place. Other family
 representatives 0.7260–0.7274. Stopped there: further variants differ by a handful of users (= probing).
 
-**Index-free vote (built 2026-12-09, to submit 2026-12-10).** Audit of the partner's `abdel/ba-upgrade` code
-(`final/upgrade.py`, `activity_upgrade.py`, `boundary_upgrade.py`, `sampling_upgrade.py`): imports only our index-free
+**Index-free vote (built 2026-12-09, to submit 2026-12-10).** Audit of the activity-hybrid branch code
+(`final/upgrade.py`, `activity_upgrade.py`, `boundary_upgrade.py`, `sampling_upgrade.py`): imports only the index-free
 modules (`data`, `evalh`, `theory2` without the true-chunk option), reads only `work_final/` (index-free tables),
 estimates s0 and validation weights from recovered runs; no `true_chunk`, `__index_level_0__`, `work/`, `evalkit` or
 `cv.S0`. → strictly index-free. Excluded as not strictly index-free: `blend_all`/`index_combo` (index) and the
-partner's older segment models (`noindex_*`, `blend_noindex`: event ties sorted by the index column in `prep.py`,
+older segment models (`noindex_*`, `blend_noindex`: event ties sorted by the index column in `prep.py`,
 flagged share tuned with index-weighted validation). Files (members: A = `ens_theory_x1.00`, B = `hybrid_balanced`,
-C = partner model; partner CSVs copied to the git-ignored `work_final/partner_ba/`):
+C = third model; its CSVs copied to the git-ignored `work_final/`):
 `submissions/final/vote3_indexfree_renewal.csv` (C = `theory_renewal_blend`, validation 0.6900; 1,235 flagged;
 differs from A/B on 20/19 users) and `vote3_indexfree_boundary.csv` (C = `boundary_renewal_tempered`, validation
-0.6904; 1,225 flagged; ≈ C). Partner validation (same harness): theory ensemble 0.6899, hybrid 0.6886.
+0.6904; 1,225 flagged; ≈ C). Validation (same harness): theory ensemble 0.6899, hybrid 0.6886.
 
 **Final selection.** Kaggle uses the best of the selected submissions on private. Simulation under the model (labels
 ~ q, 70% private): single best file 0.6764; pair ×0.95 + ×1.05 → 0.6783 (best); ×0.90 + ×1.05 0.6782. (Superseded by the ensemble: select
@@ -594,7 +594,7 @@ differs from A/B on 20/19 users) and `vote3_indexfree_boundary.csv` (C = `bounda
 `exp_gbm.py`, `exp_prior.py`, `exp_recal.py`; notebook `final_submissions.ipynb` (reproduces everything; `REBUILD`
 flag to rebuild the cache).
 
-## 18. Blends and stacking (Abdelilah, 2026-12-09)
+## 18. Blends and stacking (2026-12-09)
 
 Fixed-share test-like balanced accuracy on the 20 validation cutoffs (same weighting as section 7).
 
@@ -606,7 +606,7 @@ Fixed-share test-like balanced accuracy on the 20 validation cutoffs (same weigh
 | stacking meta-LGBM (members + chunk, level, recency, segment posteriors) | 0.6895 | not submitted | meta-model stops after 1 tree |
 | blend v2 (+ theory members, finer weights) | 0.6905 | not submitted | changes 4 test labels vs blend_all |
 
-Leaderboard share sweep on the segment model (30–58% flagged) peaks at the validated 43%. Ruben's soft_theory files
+Leaderboard share sweep on the segment model (30–58% flagged) peaks at the validated 43%. The soft_theory files
 differ from blend_all on ~65 test users. Code: `experiments/exp17_blend.py` … `exp20_stack.py`.
 Note: model outputs miss user 1261737 (the anonymous catch-all); fill it with 0 or Kaggle rejects the file (errors
 count against the quota).
