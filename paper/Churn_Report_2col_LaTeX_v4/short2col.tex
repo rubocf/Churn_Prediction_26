@@ -1,0 +1,274 @@
+\documentclass[11pt,a4paper,twocolumn]{article}
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage[margin=2cm,columnsep=0.75cm]{geometry}
+\usepackage{microtype}
+\usepackage{amsmath,amssymb,bm}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage[table]{xcolor}
+\usepackage{caption}
+\usepackage{subcaption}
+\usepackage{enumitem}
+\usepackage[numbers,sort&compress]{natbib}
+\usepackage[colorlinks=true,linkcolor=blue!50!black,citecolor=blue!50!black,urlcolor=blue!50!black]{hyperref}
+\usepackage[capitalise,noabbrev]{cleveref}
+
+\captionsetup{font=small,labelfont=bf}
+\setlist{itemsep=1pt,topsep=3pt}
+\DeclareMathOperator{\BA}{BA}
+
+\title{\textbf{Predicting Subscriber Churn in a Simulated Music-Streaming Service}}
+\author{Ruben Castillo \& Abdelilah Nossair\\[2pt]
+\small MSc Data Science and AI for Business, \'Ecole Polytechnique $\times$ HEC Paris\\
+\small Python for Data Science, Kaggle \texttt{churn-prediction-26-27}}
+\date{December 2026}
+
+\begin{document}
+\twocolumn[
+\begin{@twocolumnfalse}
+\maketitle
+\vspace{-1.2em}
+\begin{abstract}
+\noindent
+We predict which of 2{,}903 users of a simulated streaming service cancel in the ten days after 2018-11-20, scored
+by balanced accuracy. The data turn out to be four simulator runs in which churn is a per-session hazard and users
+differ only in session rate. Without reading the leaking row index, we recover the runs from session-id counters and
+page behaviour (99.6\% of test users), and predict with a Gamma--Poisson survival model corrected for the test
+sampling scheme. The team finished \textbf{4th on the private leaderboard (0.66993)}, 2nd on the public one
+(0.72780). Our model predicted about 0.671 before the deadline; all 50 final-day submissions scored 0.664--0.672.
+\end{abstract}\vspace{1em}
+\end{@twocolumnfalse}
+]
+
+
+% ================================================================
+\section{Problem and Findings}
+
+The Eventsim~\cite{eventsim} log covers 50 days (2018-10-01 to 2018-11-20): 17.5M training and 4.4M test events,
+disjoint users. The task is to predict whether each test user reaches \emph{Cancellation Confirmation} within ten days
+of the cutoff; only 0/1 files are accepted, scored by $\BA = \tfrac12(\text{TPR}+\text{TNR})$~\cite{brodersen2010}.
+No labels exist after the cutoff, so we train on pseudo-cutoffs.
+
+\paragraph{Mechanism.} \emph{Cancel} is reached from only four pages, with constant probabilities: each session
+carries a fixed cancel hazard depending on the level (free/paid). Page shares and session length show no user effect
+(dispersion $\approx 1$); only session frequency varies, about fivefold. Hence risk $\approx$ session rate $\times$
+per-session hazard.
+
+\paragraph{Test sampling.} The test holds every user who churns in the window plus 14--21\% of the other active
+users, so it is about 23\% churners against 5\% in the population (\cref{fig:samp}). We train on window-active
+users only.
+
+\begin{figure}[ht]
+  \centering
+  \includegraphics[width=\linewidth]{figs/cell09.png}
+  \caption{Share of alive users found in the test file, by days since last activity at the cutoff.}
+  \label{fig:samp}
+\end{figure}
+
+\paragraph{Four runs.} Sorted by a leftover row index, timestamps restart three times: the data are four simulator
+runs with 50-day churn of 14\%, 58\%, 29\% and 5\% and per-session hazards differing by more than tenfold. The index
+is an export artefact~\cite{kaufman2012}, so \textbf{our models never read it}; it is used only to evaluate run
+recovery (\cref{tab:runs}).
+
+\begin{table}[ht]
+\centering
+\caption{The four simulator runs (index-derived, evaluation only) and per-session cancel probability by level.}
+\label{tab:runs}
+\small\setlength{\tabcolsep}{4pt}
+\begin{tabular}{crrcc}
+\toprule
+Run & Users & Churn 50\,d & Free sess. & Paid sess. \\
+\midrule
+0 & 14{,}814 & 14.0\% & 0.0053 & 0.0178 \\
+1 &  2{,}317 & 58.2\% & 0.0896 & 0.0867 \\
+2 &  2{,}443 & 29.4\% & 0.0233 & 0.0431 \\
+3 &  2{,}469 &  5.4\% & 0.0051 & 0.0038 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% ================================================================
+\section{Method}
+
+\paragraph{Run recovery.} Each run had its own session counter, and a user's next session id is assigned when the
+current session ends, so the points (end of previous session, next id) lie on one monotone curve per run
+(\cref{fig:runs}a). We cluster users on id growth rates, fit isotonic curves and reassign iteratively, using only
+past events. Single-session users combine counter feasibility, a mixture of four Markov chains over pages fitted by
+EM~\cite{cadez2003,dempster1977} and pending-session evidence. Accuracy: 99.6\% of test users (Markov mixture alone:
+94--96\%; \cref{fig:fp} shows the behavioural fingerprints it uses).
+
+\begin{figure}[ht]
+  \centering
+  \includegraphics[width=\linewidth]{figs/cell15.png}
+  \caption{Behavioural fingerprints of the four runs used by the Markov mixture: mean events per session by level
+           (left) and share of sessions starting between 12:00 and 17:59 (right).}
+  \label{fig:fp}
+\end{figure}
+
+\paragraph{Theory model.} As in Pareto/NBD and BG/NBD~\cite{schmittlein1987,fader2005}, a user's session rate has a
+per-run Gamma prior and posterior $\text{Gamma}(\alpha+N_u,\beta+E_u)$; future sessions are negative binomial. Each
+session cancels with $h_k(\ell)$ and switches level with $\text{sw}_k(\ell)$; with a possible session in progress at
+midnight, this gives $r_u = P(\text{churn}\mid\text{active})$, computed per run and averaged with run probabilities.
+In the scalar case, $P(\text{no churn})=\bigl((\beta+E_u)/(\beta+E_u+\tau h)\bigr)^{\alpha+N_u}$. No weight is fitted
+to labels.
+
+\paragraph{Sampling correction and threshold.} The test probability is
+$q_u = r_u/(r_u + s_0[\text{run}](1-r_u))$~\cite{saerens2002}. Balanced accuracy is maximised at the class
+prior~\cite{koyejo2014}, so we flag $q_u \ge c\,\bar q$ with $c\approx 1$. The final theory model is a logit average
+over prior strengths $\times1/\times2/\times4$ and soft/hard runs.
+
+\begin{figure}[ht]
+  \centering
+  \includegraphics[width=\linewidth]{figs/slide8_threshold.png}
+  \caption{Validation balanced accuracy as a function of the threshold multiplier $c$ (flag $q_u \ge c\,\bar q$).
+           The curve is flat: $c=1$ is the theoretical rule, $c=0.975$ the validation optimum.}
+  \label{fig:thr}
+\end{figure}
+
+\paragraph{Validation protocol.} Out-of-fold predictions use five folds grouped by user, so no user is in both
+training and evaluation. Each of the 20 cutoffs from 2018-10-22 defines a pseudo-test set of window-active users in
+which non-churners are weighted by $s_0[\text{run}]$, reproducing the test composition. The decision rule is then
+applied exactly as on the test, so the reported balanced accuracy is an honest estimate rather than a best-threshold
+optimum.
+
+\paragraph{Hybrids.} In training rows the number of sessions in the label window is known, giving a low-variance
+target $\tilde p$ (churn probability given realised sessions). A LightGBM~\cite{ke2017} initialised at the theory
+logit is trained on $0.65\tilde p + 0.35y$ and blended with the theory ensemble; late variants added residual trees,
+spline calibration and majority votes.
+
+\begin{figure*}[t]
+  \centering
+  \begin{subfigure}{0.49\linewidth}
+    \includegraphics[width=\linewidth]{figs/runs_sessionid.png}\caption{Session id vs end of previous session.}
+  \end{subfigure}\hfill
+  \begin{subfigure}{0.49\linewidth}
+    \includegraphics[width=\linewidth]{figs/private_vs_public_single.png}\caption{Private vs public, 50 submissions.}
+  \end{subfigure}
+  \caption{Each run follows its own session counter (a); the public board did not predict private scores (b).}
+  \label{fig:runs}
+\end{figure*}
+
+% ================================================================
+\section{Results}
+
+Validation uses five user-grouped folds on 20 pseudo-cutoffs, with non-churners weighted by $s_0$ to mimic the test
+and the decision rule applied as on the test (\cref{tab:val}). Index-free run recovery matches the index reference,
+and the ensemble beats it; generic learners are worse, and LightGBM boosted from the theory stops after a few trees.
+A fully clean LightGBM (no runs, no sampling inference) scored 0.694 public; GRU, TabM~\cite{gorishniy2025},
+RealMLP~\cite{holzmuller2024}, an MLP and logistic regression did not beat it, consistent with~\cite{grinsztajn2022}.
+
+\begin{table}[ht]
+\centering
+\caption{Validation (20 test-like cutoffs). BA rule = balanced accuracy at the decision rule. Shaded: uses the index.}
+\label{tab:val}
+\small\setlength{\tabcolsep}{4pt}
+\begin{tabular}{lcc}
+\toprule
+Model & wAUC & BA rule \\
+\midrule
+\rowcolor{orange!10} Theory, run from index & 0.7545 & 0.6881 \\
+Theory, session-id runs & 0.7540 & 0.6879 \\
+\textbf{Theory ensemble} ($c=1$)                    & \textbf{0.7540} & \textbf{0.6895} \\
+Theory ensemble ($c=0.975$)                        & 0.7540 & 0.6907 \\
+LightGBM, all features                             & n/a & 0.6842 \\
+XGBoost, all features                              & n/a & 0.6843 \\
+MLP                                                & n/a & 0.6815 \\
+Markov segments (earlier) & 0.738 & $\approx$0.68 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[ht]
+  \centering
+  \includegraphics[width=\linewidth]{figs/slide9_results.png}
+  \caption{Validation balanced accuracy at the decision rule. The index-free theory ensemble beats generic learners
+           trained on all features and matches the model that reads the row index.}
+  \label{fig:res}
+\end{figure}
+
+\paragraph{Ceiling.} Cancellation is random in each session. Drawing labels from the model's own $q$, the expected
+private score is \textbf{0.671} for one file and 0.673 for the best of two; public scores ran 0.04--0.05 above
+expectation, which checks attributed to a lucky public split (\cref{fig:ceil}).
+
+\begin{figure}[ht]
+  \centering
+  \includegraphics[width=\linewidth]{figs/cell36.png}
+  \caption{Best balanced accuracy attainable if predicted probabilities were exact (400 simulated label draws, full
+           test set, earlier segment model and index model). Even a perfect model scores about 0.68.}
+  \label{fig:ceil}
+\end{figure}
+
+\paragraph{Private leaderboard.} With 117 entries the team finished \textbf{4th with 0.66993}. We selected the
+index-free theory ensemble (\texttt{ens\_theory\_x1.00}, private 0.66295) and \texttt{vote3\_idx} (0.66993), a
+majority vote of that ensemble, an activity hybrid and a blend that contains an index-based LightGBM; the vote set
+our rank, so our ranked file breaks our own index-free rule. Unselected index-free files did as well: the best
+private score was 0.67193 (\texttt{deep\_calibrated\_recurrence}). All 50 final-day files lie in 0.664--0.672, as
+predicted. Public scores were 0.056 higher and only weakly related to private ones (Spearman 0.27,
+\cref{fig:runs}b): the best private file had the lowest public score and was not selected. Validation could not
+separate them either (range 0.002, rank correlation $-0.42$).
+
+\begin{table}[ht]
+\centering\small
+\caption{Private results (* = one of our two selected files).}
+\label{tab:private}
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{lccc}
+\toprule
+Submission & No index & Public & Private \\
+\midrule
+\texttt{vote3\_idx}* (final)      & no  & 0.7278 & 0.6699 \\
+\texttt{ens\_theory\_x1.00}*      & yes & 0.7237 & 0.6630 \\
+\texttt{deep\_calibrated}         & yes & 0.7103 & \textbf{0.6719} \\
+\texttt{finish\_margin}           & yes & 0.7269 & 0.6681 \\
+\texttt{hybrid\_balanced}         & yes & 0.7260 & 0.6686 \\
+\midrule
+50 files: mean                    &     & 0.7232 & 0.6671 \\
+\phantom{50 files: }s.d.          &     & 0.0029 & 0.0019 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% ================================================================
+\section{Discussion and Conclusion}
+
+\paragraph{What did not work.} LightGBM, XGBoost and an MLP on all features were worse than the theory model alone,
+and stacking them on top of it moved the threshold and lowered validation scores. Per-run Platt recalibration, alternative prior strengths,
+recent-window variants and an explicit in-session model changed validation by at most 0.001. Raw-click sequence models were the weakest.
+
+
+\paragraph{Transfer to a real platform.} Pseudo-cutoffs, user-grouped validation, the Gamma--Poisson session model
+and soft targets from realised activity transfer directly; run recovery helps only because the data are four
+simulations, and in production the threshold would come from the cost of a retention action.
+
+\paragraph{Related work.} Our segmentation follows model-based clustering of web navigation with mixtures of Markov
+chains~\cite{cadez2003}, and our theory model belongs to the Pareto/NBD and BG/NBD family of customer-base models,
+which describe how often customers return with a Gamma--Poisson structure~\cite{schmittlein1987,fader2005}. The
+test-probability correction is the prior-shift adjustment of \citet{saerens2002}, and the threshold rule follows the
+theory of optimal thresholds for metrics such as balanced accuracy~\cite{koyejo2014}. The comparison with neural
+models agrees with benchmark evidence that tree ensembles and simple models remain strong on tabular user
+data~\cite{grinsztajn2022}.
+
+\paragraph{Grey areas and limitations.} Two pieces of knowledge are specific to how the competition was built: the
+existence of four runs and the test sampling scheme. Removing both costs about 0.03 on the public board (clean
+LightGBM 0.694). Our ranked submission includes an index-based member, although our index-free selection scored
+0.66295 and unselected index-free files reached 0.67193. The choice $K=4$ and the validation weights use knowledge of
+how the data were built, and a few constants (weekday weights, the session-in-progress curve) were fitted on all 50
+days.
+
+\paragraph{What we would do differently.} We would fix the final selection before the last day by
+simulation rather than public feedback, keep both files index-free, and spend less time on late variants whose
+differences (0.002) were below leaderboard noise.
+
+\paragraph{Conclusion.} The gains came from understanding the generator. A small probabilistic model with no
+weights fitted to labels matched the index-based model, beat boosting and neural networks, and predicted the private
+scores. Separate signal from artefact, estimate the ceiling first, and do not choose final submissions on a noisy
+public board.
+
+\small
+\bibliographystyle{plainnat}
+\bibliography{refs}
+
+\end{document}

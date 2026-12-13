@@ -22,8 +22,8 @@ the clean model · 15 Open questions · 16 Partner's work · 17 Final index-free
   partner's `blend_all.csv`, which uses the index (not selectable under the team's rule).
 - **Recommended final selection:** `ens_theory_x0.975.csv` + `ens_theory_x1.00.csv` (×0.975 + ×1.025 is
   equivalent). Selection is done by hand in the Kaggle UI; without it Kaggle may pick the index-based file.
-- **Rank (2026-12-09 evening):** 2nd on the public board (0.72565, partner's index blend; our index ensemble
-  `v_idx_x1.00.csv` 0.72552); 1st is 0.72781. All within public-board noise (about ±0.02 for one file).
+- **Rank (2026-12-09 night):** 2nd on the public board with `vote3_idx.csv` **0.72780**, 0.00001 behind first
+  (0.72781). All within public-board noise (about ±0.02 for one file).
 - **Rules from the user (2026-12-09):** the row index must not be a model input; recovering the runs
   unsupervised (knowing there were 4 simulations) is fine; anything else goes. The index-derived chunk may be used to
   *evaluate* run recovery only.
@@ -75,6 +75,9 @@ the clean model · 15 Open questions · 16 Partner's work · 17 Final index-free
 | 2026-12-09 | `submissions/final/v_idx_x0.975.csv` / `v_idx_x1.025.csv` (INDEX) | 0.72431 / 0.72228 |
 | 2026-12-09 | `submissions/final/v_mix_x1.00.csv` (50/50 index + index-free ensembles) | 0.72463 |
 | 2026-12-09 | `v_rank_ours_partner_43.csv` / `v_rank_ours2_partner_43.csv` (rank blends with partner's index models) | 0.72291 / 0.72293 |
+| 2026-12-09 | partner branch `abdel/ba-upgrade`: `hybrid_balanced/proxy_consensus/interactions.csv` (activity hybrids) | 0.72600 |
+| 2026-12-09 | `submissions/final/vote3_idx.csv` = majority of v_idx_x1.00 + hybrid_balanced + blend_all | **0.72780** |
+| 2026-12-09 | `vote3_mix.csv` / `vote3_free.csv` / `vote3_idx_combo.csv` (other family representatives) | 0.72735 / 0.72691 / 0.72602 |
 
 **How the metric was identified.** The five scores follow the *balanced accuracy* column of the LightGBM README:
 predicted 0.678 / 0.677 / 0.672 / 0.657 / 0.573, observed 0.718 / 0.718 / 0.714 / 0.682 / 0.573 (same order, and the
@@ -562,6 +565,25 @@ blend of both: wAUC +0.0007 ± 0.0002, BA unchanged. On the test it changes only
 (public 0.72552 vs 0.72374, about one public churner). Rank blends with the partner's index models: 0.7229.
 Leaderboard probing (flipping users to read their labels) and the original Sparkify dump (contains the answers)
 were ruled out as cheating; they cannot change the private ranking anyway.
+
+**Family majority vote (2026-12-09, late).** Three model families: our theory ensemble, the partner's activity
+hybrid (`origin/abdel/ba-upgrade`, LightGBM from the theory model trained on a lower-variance target that mixes the
+churn risk implied by the realised number of window sessions with the outcome; partner's validation 0.6886–0.6887 vs
+0.6899 for our ensemble under their protocol; their 7 hybrid files differ by 1–6 users), and the partner's index blend.
+Majority of one file per family: `vote3_idx.csv` public **0.72780**, 0.00001 behind first place. Other family
+representatives 0.7260–0.7274. Stopped there: further variants differ by a handful of users (= probing).
+
+**Index-free vote (built 2026-12-09, to submit 2026-12-10).** Audit of the partner's `abdel/ba-upgrade` code
+(`final/upgrade.py`, `activity_upgrade.py`, `boundary_upgrade.py`, `sampling_upgrade.py`): imports only our index-free
+modules (`data`, `evalh`, `theory2` without the true-chunk option), reads only `work_final/` (index-free tables),
+estimates s0 and validation weights from recovered runs; no `true_chunk`, `__index_level_0__`, `work/`, `evalkit` or
+`cv.S0`. → strictly index-free. Excluded as not strictly index-free: `blend_all`/`index_combo` (index) and the
+partner's older segment models (`noindex_*`, `blend_noindex`: event ties sorted by the index column in `prep.py`,
+flagged share tuned with index-weighted validation). Files (members: A = `ens_theory_x1.00`, B = `hybrid_balanced`,
+C = partner model; partner CSVs copied to the git-ignored `work_final/partner_ba/`):
+`submissions/final/vote3_indexfree_renewal.csv` (C = `theory_renewal_blend`, validation 0.6900; 1,235 flagged;
+differs from A/B on 20/19 users) and `vote3_indexfree_boundary.csv` (C = `boundary_renewal_tempered`, validation
+0.6904; 1,225 flagged; ≈ C). Partner validation (same harness): theory ensemble 0.6899, hybrid 0.6886.
 
 **Final selection.** Kaggle uses the best of the selected submissions on private. Simulation under the model (labels
 ~ q, 70% private): single best file 0.6764; pair ×0.95 + ×1.05 → 0.6783 (best); ×0.90 + ×1.05 0.6782. (Superseded by the ensemble: select
