@@ -58,7 +58,9 @@ between our good submissions, so the private ranking among them is mostly luck (
 │   ├── theory2.py               per-run theory model
 │   ├── evalh.py                 validation harness (20 pseudo-cutoffs, test-like weighting)
 │   ├── submit.py                probabilities → threshold → CSVs
-│   └── exp_*.py                 experiments (ensembles, blends, priors, recalibration, GBM, index model)
+│   ├── exp_*.py                 experiments (ensembles, blends, priors, recalibration, GBM, index model)
+│   └── *upgrade.py              activity hybrids and boundary/sampling checks (section 19 of the notes)
+├── balanced_accuracy_submissions.ipynb  runs final/*upgrade.py → submissions/upgrade/
 │
 ├── churn_solution.ipynb         original analysis: 4 runs, theory model, test sampling (index-based)
 ├── theory_optimal_submissions.ipynb   → submissions/theory_optimal/

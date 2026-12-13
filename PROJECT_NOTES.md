@@ -6,7 +6,8 @@ it whenever something important changes (new scores, decisions, files).
 Contents: 1 Status · 2 Leaderboard log · 3 Task and data · 4 Discoveries · 5 The theory model · 6 Features and
 training setup · 7 Model results · 8 Calibration, selection and thresholds · 9 Submission files · 10 Code and how to
 re-run · 11 Reproducibility rules and bugs fixed · 12 Environment · 13 Decisions and user preferences · 14 Ideas for
-the clean model · 15 Open questions · 16 Behavioural-segment model · 17 Final index-free pipeline · 18 Blends and stacking
+the clean model · 15 Open questions · 16 Behavioural-segment model · 17 Final index-free pipeline · 18 Blends and stacking ·
+19 Balanced-accuracy upgrade
 
 ---
 
@@ -19,6 +20,8 @@ the clean model · 15 Open questions · 16 Behavioural-segment model · 17 Final
   runs are recovered from `sessionId` (plus behaviour and pending sessions); the theory model is averaged over prior
   strength ×1/×2/×4 and soft/hard runs; test-sampling transform; flag q ≥ c·mean(q). Validation BA 0.6895 (0.6907 at
   ×0.975). Private 0.66295 (`x1.00`) / 0.66566 (`x0.975`). See section 17.
+- **Activity hybrids (section 19):** public best 0.72600 (index-free); private 0.6672–0.6690 for the three
+  0.72600 files. Best private file of that batch: `sampling_recency_partial_pool.csv` 0.67098 (not selected).
 - **Label noise decides the private ranking.** A single file's private score has s.d. ≈ 0.012 from label noise; our
   104 competitive submissions (public > 0.70) span 0.657–0.673 with s.d. 0.0025, and public vs private Spearman is 0.07.
 - **Report:** `paper/Final_Report_Ruben_Abdelilah.pdf` (4 pages), source in `paper/latex/`. Old drafts are in commit
@@ -602,3 +605,26 @@ Leaderboard share sweep on the segment model (30–58% flagged) peaks at the val
 differ from blend_all on ~65 test users. Code: `experiments/exp17_blend.py` … `exp20_stack.py`.
 Note: model outputs miss user 1261737 (the anonymous catch-all); fill it with 0 or Kaggle rejects the file (errors
 count against the quota).
+
+## 19. Balanced-accuracy upgrade (2026-12-09)
+
+The 55 new binary submissions all completed. Ten distinct index-free models exceeded 0.72374, the earlier
+index-free public score, and the 0.985 threshold variant of the first activity hybrid also exceeded it.
+`hybrid_balanced.csv`, `hybrid_proxy_consensus.csv` and `hybrid_interactions.csv` all scored **0.72600**.
+The earlier team best was 0.72565. [Kaggle scores and submission IDs](submissions/upgrade/kaggle_scores.csv).
+
+The activity model uses a soft training target combining observed cancellation with a risk proxy based on the number
+of sessions in each historical 10-day target window. Prediction uses pre-cutoff activity. The hybrid blends this
+LightGBM model with the generative forecasts. The public leaders scored 0.68860–0.68874 on the historical validation
+protocol, versus 0.68987 for the reproduced ensemble under the same benchmark. The public gain has yet to be verified
+on the private split. The first public results guided the hybrid follow-up.
+
+`balanced_accuracy_submissions.ipynb` runs `final/upgrade.py` and the sampling and boundary sensitivity comparisons.
+`submissions/upgrade/` holds the CSVs and per-batch validation reports. Each CSV has the example's 2,904 IDs in order
+and binary labels. All 55 prediction vectors are distinct. The upgraded ensemble reproduces all 2,904 baseline labels
+at the existing ×1.00 threshold when configured to use the original model.
+
+**Private result (after the competition).** The three 0.72600 public files scored 0.66855 (`hybrid_balanced`),
+0.66714 (`hybrid_proxy_consensus`) and 0.66902 (`hybrid_interactions`) on the private split. Across the 55 files,
+private scores span 0.661–0.671, inside the label-noise band of section 1; `hybrid_balanced` is a member of the
+ranked vote `submissions/final/vote3_idx.csv` (0.66993).
