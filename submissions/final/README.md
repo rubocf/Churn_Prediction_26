@@ -47,7 +47,7 @@ LightGBM on top of the theory model, prior variants and recalibration add nothin
 
 Kaggle ranks a team by the best of its selected submissions on the private part. Two good files that disagree on some
 users have a higher expected best-of-two than two copies. Centred on the validation optimum, the best pair is
-**`ens_theory_x0.975.csv` + `ens_theory_x1.00.csv`** (×0.975 + ×1.025 is equivalent). The partner's `blend_all.csv`
+**`ens_theory_x0.975.csv` + `ens_theory_x1.00.csv`** (×0.975 + ×1.025 is equivalent). `blend_all.csv`
 (public 0.72565) uses the index and is not selectable under the team's rule.
 
 Created by `final_submissions.ipynb` (code in `final/`).
