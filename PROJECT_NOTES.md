@@ -1,6 +1,6 @@
 # Churn Prediction 26/27: project notes
 
-Memory for this project. Last updated 2026-12-09. **Read this first when resuming**, and update
+Memory for this project. Last updated 2026-12-13 (after the competition ended). **Read this first when resuming**, and update
 it whenever something important changes (new scores, decisions, files).
 
 Contents: 1 Status · 2 Leaderboard log · 3 Task and data · 4 Discoveries · 5 The theory model · 6 Features and
@@ -10,38 +10,28 @@ the clean model · 15 Open questions · 16 Behavioural-segment model · 17 Final
 
 ---
 
-## 1. Status
+## 1. Status: competition finished
 
+- **Final result: 4th of 48 teams on the private leaderboard, 0.66993** with `submissions/final/vote3_idx.csv`
+  (majority vote of the theory ensemble, the activity hybrid and the index blend; it uses the index). Public 0.72780,
+  2nd on the public board.
+- **Final index-free model:** `final/` + `final_submissions.ipynb` → `submissions/final/ens_theory_*`. The 4 simulator
+  runs are recovered from `sessionId` (plus behaviour and pending sessions); the theory model is averaged over prior
+  strength ×1/×2/×4 and soft/hard runs; test-sampling transform; flag q ≥ c·mean(q). Validation BA 0.6895 (0.6907 at
+  ×0.975). Private 0.66295 (`x1.00`) / 0.66566 (`x0.975`). See section 17.
+- **Label noise decides the private ranking.** A single file's private score has s.d. ≈ 0.012 from label noise; our
+  104 competitive submissions (public > 0.70) span 0.657–0.673 with s.d. 0.0025, and public vs private Spearman is 0.07.
+- **Report:** `paper/Final_Report_Ruben_Abdelilah.pdf` (4 pages), source in `paper/latex/`. Old drafts are in commit
+  `9a3a148`.
 - **Metric:** balanced accuracy on 0/1 labels (the same number as ROC-AUC computed on 0/1 labels). Kaggle **rejects
   probability files**; only 0/1 is accepted.
-- **FINAL MODEL (2026-12-09): `final/` + `final_submissions.ipynb` → `submissions/final/ens_theory_*`.** Index-free:
-  the 4 simulator runs are recovered from the `sessionId` column (plus behaviour and pending sessions); the theory
-  model is averaged over prior strength ×1/×2/×4 and soft/hard runs; test-sampling transform; threshold ×0.975 of the
-  expected churner share. Validation BA rule 0.6895 (index theory model 0.6881). See section 17.
-- **Best index-free public score:** **0.72374** (`ens_theory_x1.00.csv`). Team's best public 0.72565 is
-  `blend_all.csv`, which uses the index (not selectable under the team's rule).
-- **Recommended final selection:** `ens_theory_x0.975.csv` + `ens_theory_x1.00.csv` (×0.975 + ×1.025 is
-  equivalent). Selection is done by hand in the Kaggle UI; without it Kaggle may pick the index-based file.
-- **Rank (2026-12-09 night):** 2nd on the public board with `vote3_idx.csv` **0.72780**, 0.00001 behind first
-  (0.72781). All within public-board noise (about ±0.02 for one file).
-- **Rules from the user (2026-12-09):** the row index must not be a model input; recovering the runs
-  unsupervised (knowing there were 4 simulations) is fine; anything else goes. The index-derived chunk may be used to
-  *evaluate* run recovery only.
-- **Clean LightGBM:** 0.69318. "Clean" means no original-index information and no inference from test-file
-  membership.
-- **Cheating concern:** the user worried that the two grey-area tricks (sections 4.3, 4.6) may count as cheating, so
-  the final selection may be the clean model. To be confirmed with the instructor.
-- **Clean theory-free LightGBM** (2026-11-27): `submissions/lgbm_nt/`, validation AUC 0.7531, balanced acc.
-  0.692 (vs 0.7588 / 0.696 with theory features). **Public 0.69919**, best clean score so far (clean with theory:
-  0.69318). The 0.006 gap is within public-board noise; validation still slightly favours the theory version.
-- **Behavioural-segment work (merged 2026-12-09):** index-free model with behavioural segments, a clean model, a
-  deep-learning comparison and `final_presentation.ipynb`. See section 16.
-- **Not submitted yet:** theory files 2–5, files 2–5 of the theory-free set, and any improved clean model.
-- **Git:** everything is committed on `first_try_ruben` (repository map in `README.md`; old paper drafts in commit
-  `b3fa565`). `work/`, `work_*/` and `__pycache__/` are git-ignored.
-- **Kaggle CLI:** `python -m kaggle competitions submit -c churn-prediction-26-27 -f <file> -m "<msg>"`; token in
-  `~/.kaggle/access_token` (outside the repo; never commit it). `python -m kaggle competitions submissions -c
-  churn-prediction-26-27` lists scores. 90 submissions/day allowed for the team.
+- **Rules followed:** the row index is never a model input in the index-free pipeline; recovering the runs
+  unsupervised (knowing there were 4 simulations) is fine. The index-derived chunk is used only to *evaluate* run
+  recovery. Index-based models are labelled as such.
+- **Kaggle CLI:** `python -m kaggle competitions submissions -c churn-prediction-26-27 --page-size 200` lists all
+  scores; token in `~/.kaggle/access_token` (outside the repo; never commit it).
+- **Git:** everything is committed on `first_try_ruben`; `README.md` has the repository map. `work/`, `work_*/` and
+  `__pycache__/` are git-ignored caches.
 
 ## 2. Leaderboard log (public)
 
@@ -439,6 +429,8 @@ request. The theory files never changed.
 
 ## 14. Ideas to improve the clean model (prioritised)
 
+*Historical (2026-11-27): the plan before the behavioural segments and the run recovery of sections 16–17.*
+
 Judge each idea on validation balanced accuracy over the 20 cutoffs. It matched the leaderboard (0.696 vs 0.693), so
 use the leaderboard only as a final check.
 
@@ -456,12 +448,12 @@ use the leaderboard only as a final check.
 Gains are rough and don't simply add. A realistic clean target is about 0.70–0.71, still below the 0.718 that used the
 index.
 
-## 15. Open questions
+## 15. Open questions (resolved)
 
-- Does the instructor allow `__index_level_0__` (chunks) and the test-sampling inference? Is sessionId-range
-  segmentation acceptable?
-- Which submissions to select for final evaluation (clean only, or original)?
-- Theory-model files haven't been submitted yet (expected to match or slightly beat LightGBM).
+- Index and test-sampling inference: the team rule was no index as a model input; the test-sampling inference was
+  kept. The ranked file (`vote3_idx.csv`) uses the index; the index-free model is in the report.
+- Final selection: `vote3_idx.csv` set the rank (private 0.66993).
+- All theory-model files were submitted (scores in section 2 and in `paper/latex/fig_data/kaggle_scores.parquet`).
 
 ## 16. Behavioural-segment model (commit b0fe9d7, merged 2026-12-09)
 

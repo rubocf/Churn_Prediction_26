@@ -12,3 +12,7 @@ paper/latex/*.bbl
 paper/latex/*.blg
 paper/latex/*.out
 paper/latex/main.pdf
+
+# Local assistant instructions (kept on disk, not in git)
+CLAUDE.md
+.claude/
